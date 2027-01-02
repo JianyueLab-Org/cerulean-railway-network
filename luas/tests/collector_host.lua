@@ -27,6 +27,9 @@ end
 
 function ue.io.open(path, mode)
     if path:match("Scripts/records%.lua$") and mode == "rb" then return io.open(path, mode) end
+    if path:match("Scripts/playtest%-v2%.tsv$") and mode == "rb" then
+        return io.open("protocols/playtest-v2.tsv", mode)
+    end
     if previewIO and path:match("crn%-br406%-preview%-v1%.tsv$") then return previewIO.open(path, mode) end
     if mode == "rb" then return files[path] end
     assert(mode == "wb" and not files[path] and path:match("%.jsonl%.part$"))

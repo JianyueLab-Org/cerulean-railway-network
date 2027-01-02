@@ -40,7 +40,7 @@ namespace Crn.Driver
             socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(5);
         }
 
-        internal async Task Connect(Uri endpoint, string email, string password, string invitation)
+        internal async Task Connect(Uri endpoint, string email, string password, string invitation, Scene scene)
         {
             if (endpoint.Scheme != "wss" || endpoint.AbsolutePath != "/crn" || endpoint.UserInfo != "" ||
                 endpoint.Query != "" || endpoint.Fragment != "") throw new ArgumentException("WSS endpoint required");
@@ -50,8 +50,8 @@ namespace Crn.Driver
             }
             var auth = new Dictionary<string,object> {
                 { "type", String.IsNullOrEmpty(invitation) ? "auth.login" : "auth.register" },
-                { "email", email }, { "password", password }, { "routeId", GameFrame.Route },
-                { "routeRevision", 1 }, { "vehicleCatalogRevision", 1 }
+                { "email", email }, { "password", password }, { "routeId", scene.RouteId },
+                { "routeRevision", 1 }, { "vehicleCatalogRevision", Catalog.Revision }
             };
             if (!String.IsNullOrEmpty(invitation)) auth.Add("invite", invitation);
             await Send(auth).ConfigureAwait(false);

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import mysql, { type RowDataPacket } from "mysql2/promise";
 import { deployed } from "./config.ts";
 
-export { scene } from "./config.ts";
 export const local = new URL("../.local/", import.meta.url);
 export function secret(name: string) {
     return readFileSync(deployed ? `/run/secrets/${name}` : new URL(name, local));

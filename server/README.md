@@ -4,7 +4,9 @@ Windows 开发环境使用 Node.js 22.18+、TypeScript 和 Docker MySQL 8.4。�
 
 ## 本地启动
 
-首次在仓库根目录执行以下 PowerShell 命令。需要已采集的科隆至亚琛文件（默认 `datas/crn-route-20270101T172654Z-001.jsonl`），或者将等价样本路径传给 `seed.ts`。不对旧有数据库自动迁移。
+首次在仓库根目录执行以下 PowerShell 命令。需要科隆至亚琛和纽伦堡至维尔茨堡两份采集（默认 `datas/crn-route-20270101T172654Z-001.jsonl` 和 `datas/crn-route-20270102T081104Z-001.jsonl`），也可向 `seed.ts` 传入两个对应的路径。每条线路取一个房间，目录按 [playtest-v2.tsv](../protocols/playtest-v2.tsv) 校验。旧单场景联测库保留原记录并升级车型目录到 2；不迁移更早的多房间结构。
+
+已有普通司机会在新房间 `preparing` 阶段获得该线路的普通司机资格，不复制调度员权限。`node server/src/seed.ts --enrol-existing` 可显式补齐旧联测库遗漏的司机成员，正常启动不带此参数。新的邀请注册对两个开放场景生效。`./client/driver/build.ps1` 会把目录同步到 Lua 脚本目录，若原本地 EXE 被占用则输出到 `bin/multiscene/`。
 
 ```powershell
 .\server\prepare-dev.ps1

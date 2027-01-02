@@ -4,6 +4,12 @@ local phase = "idle"
 local cars, worldKey, deadline, tableData, submitted
 local actors = {}
 local remoteId, remoteParts, refreshAt
+local remoteSeries, remoteGeneration
+local requested, unavailable = {}, {}
+
+local function label()
+    return "BR" .. (remoteSeries or "406")
+end
 
 local function valid(object)
     return object and object:IsValid()
@@ -104,16 +110,18 @@ local function assemble(references, mathLibrary)
     local system = library("/Script/Engine.Default__KismetSystemLibrary")
     local parts, count = {}, 0
     for index, car in ipairs(cars) do
-        log("BR406 LOAD car=" .. index .. " unit=" .. car.unit)
+        log(label() .. " LOAD car=" .. index .. " unit=" .. car.unit)
         local definition = load(references[car.definition], car.definition, system,
             "/Script/TS2Prototype.RailVehicleDefinition")
         local view = load(definition.ViewActorAsset, car.view, system, "/Script/Engine.BlueprintGeneratedClass")
         parts[index] = preview.parts(car, view, mathLibrary)
         count = count + #parts[index]
-        log(string.format("BR406 MATCH car=%d meshes=%d offsetCm=%.3f reverse=%s", index, #parts[index],
-            car.offsetCm, tostring(car.reverse)))
+        local offset = car.offsetCm and string.format(" offsetCm=%.3f", car.offsetCm) or ""
+        log(string.format("%s MATCH car=%d meshes=%d%s reverse=%s", label(), index, #parts[index],
+            offset, tostring(car.reverse)))
     end
-    assert(count == 20, "expected 20 captured skeletal components")
+    local expected = (not remoteSeries or remoteSeries == "406") and 20 or #cars * 2 + 2
+    assert(count == expected, "incomplete captured skeletal components")
     return parts
 end
 
@@ -186,7 +194,7 @@ local function clear(reason)
         if not ok then failures = failures + 1 end
     end
     phase, deadline = "cleanup", os.time() + 3
-    log("BR406 CLEANUP_REQUESTED " .. reason .. " actors=" .. #actors .. " errors=" .. failures)
+    log(label() .. " CLEANUP_REQUESTED " .. reason .. " actors=" .. #actors .. " errors=" .. failures)
 end
 
 function session.maintain()
@@ -202,10 +210,10 @@ function session.maintain()
         if unresolved == 0 then
             actors, phase = {}, remoteId and "network" or "finished"
             remoteId, remoteParts = nil, nil
-            log("BR406 CLEARED")
+            log(label() .. " CLEARED")
         elseif os.time() >= deadline then
             phase = "failed"
-            log("BR406 CLEANUP_UNCONFIRMED actors=" .. unresolved .. "; restart game")
+            log(label() .. " CLEANUP_UNCONFIRMED actors=" .. unresolved .. "; restart game")
         end
     end
 end
@@ -214,27 +222,66 @@ function session.pending()
     return phase == "active" or phase == "cleanup"
 end
 
-function session.remote(id, poses)
-    if phase == "failed" then return end
+local function networkCars(series, entries)
+    if series == "406" then
+        local captured = preview.parse(readTable())
+        if entries then
+            assert(#entries == #captured, "ICE 3M catalog size mismatch")
+            for index, item in ipairs(captured) do
+                assert(item.definition == entries[index].definition and item.reverse == entries[index].reverse,
+                    "ICE 3M catalog mismatch at car " .. index)
+            end
+        end
+        return captured
+    end
+    local mount = series == "440" and "/NWB_DB_BR440/" or "/NWB_DB_ICE1/"
+    assert(entries and #entries == (series == "440" and 4 or 11), "missing local formation")
+    for index, car in ipairs(entries) do
+        assert(car.definition:sub(1, #mount) == mount and car.view and car.view:sub(1, #mount) == mount,
+            "unexpected local asset at car " .. index)
+        assert(car.meshes and car.meshes.SK_RailVehicle and car.meshes.SK_Interior, "missing main meshes")
+        assert((car.meshes.SK_Cab ~= nil) == (index == 1 or index == #entries), "invalid cab placement")
+    end
+    return entries
+end
+
+function session.remote(id, poses, series, entries, generation)
+    if phase == "failed" or phase == "finished" then return end
     if phase == "cleanup" then session.maintain() return end
-    if remoteId and id ~= remoteId then clear("remote removed") return end
-    if not id then return end
+    if series ~= "406" and series ~= "440" and series ~= "401" then id = nil end
+    if remoteId and (id ~= remoteId or series ~= remoteSeries or generation ~= remoteGeneration) then
+        clear("remote removed")
+        return
+    end
+    if generation ~= remoteGeneration then
+        requested, unavailable, remoteGeneration = {}, {}, generation
+        phase, worldKey, remoteSeries, cars = "idle", nil, nil, nil
+    end
+    if not id or unavailable[series] then return end
+    if series ~= remoteSeries then
+        remoteSeries, phase, cars = series, "idle", nil
+    end
     local ok, failure = pcall(function()
         local controller, world = context()
         local mathLibrary = library("/Script/Engine.Default__KismetMathLibrary")
         local content = library("/Script/TS2Prototype.Default__DLCManagementFunctionLibrary")
         if phase == "idle" then
-            tableData, worldKey = readTable(), world:GetAddress()
-            cars = preview.parse(tableData)
-            local references = catalogue(content, controller)
-            content:RequestContentLoad(controller, references[cars[1].definition], 12, 1, 1)
+            worldKey = world:GetAddress()
+            cars = networkCars(series, entries)
+            assert(#poses == #cars, "remote pose count mismatch")
+            if not requested[series] then
+                local references = catalogue(content, controller)
+                content:RequestContentLoad(controller, references[cars[1].definition], 12, 1, 1)
+                requested[series] = true
+                log(label() .. " NETWORK_REQUEST")
+            end
             phase, deadline = "requested", os.time() + 30
-            log("BR406 NETWORK_REQUEST")
             return
         end
+        assert(cars and #poses == #cars, "remote pose count mismatch")
         if phase == "requested" then
             assert(os.time() <= deadline, "network content not ready")
-            for _, car in ipairs(cars) do
+            for _, car in ipairs(assert(cars)) do
                 if not content:IsAssetPathLoadable(controller, car.meshes.SK_RailVehicle) then return end
             end
             phase = "network"
@@ -244,7 +291,7 @@ function session.remote(id, poses)
             remoteParts = assemble(catalogue(content, controller), mathLibrary)
             spawn(world, remoteParts, poses, mathLibrary)
             phase, refreshAt = "following", os.time() + 30
-            log("BR406 NETWORK_CREATED train=" .. id)
+            log(label() .. " NETWORK_CREATED train=" .. id .. " cars=" .. #cars .. " meshes=" .. #actors)
             return
         end
         assert(phase == "following" and id == remoteId, "remote state changed")
@@ -265,9 +312,10 @@ function session.remote(id, poses)
         if refresh then refreshAt = os.time() + 30 end
     end)
     if not ok then
-        log("BR406 NETWORK_ERROR " .. tostring(failure))
+        log(label() .. " NETWORK_ERROR " .. tostring(failure))
+        unavailable[series] = true
         remoteId = nil
-        if #actors > 0 then clear("network error") else phase = "failed" end
+        if #actors > 0 then clear("network error") else phase = "idle" end
     end
 end
 

@@ -38,6 +38,7 @@ services:
     security_opt: [no-new-privileges:true]
     volumes:
       - ./release/scene.json:/app/scene.json:ro
+      - ./release/playtest-v2.tsv:/app/playtest-v2.tsv:ro
     command: ["sh", "-ec", "node dist/seed.js && exec node dist/index.js"]
     healthcheck:
       test: ["CMD", "node", "-e", "const ca=new (require('node:crypto').X509Certificate)(require('node:fs').readFileSync('/run/secrets/server.cer')).toString();require('node:https').get('https://127.0.0.1:28443/health',{ca},res=>process.exit(res.statusCode===200?0:1)).on('error',()=>process.exit(1))"]

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="CRN · 驾驶员" Width="510" Height="740" MinWidth="440" MinHeight="520"
+        Title="CRN · 驾驶员" Width="510" Height="790" MinWidth="440" MinHeight="520"
         Background="#F4F7F7" Foreground="#173338" FontSize="14" FontFamily="Microsoft YaHei UI"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
     <Window.Resources>
@@ -43,7 +43,7 @@
                     <TextBlock Text="CRN" FontSize="24" FontWeight="Bold" Foreground="#9FE6CC" FontFamily="Bahnschrift"/>
                     <TextBlock Text="驾驶员" Margin="12,0,0,0" Foreground="White" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock Text="Köln – Aachen" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="White" FontSize="16" FontFamily="Bahnschrift"/>
+                <TextBlock x:Name="SceneTitle" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="White" FontSize="16" FontFamily="Bahnschrift"/>
             </Grid>
         </Border>
         <Border DockPanel.Dock="Bottom" Background="#E1ECEA" Padding="24,12">
@@ -54,6 +54,8 @@
                 <StackPanel x:Name="LoginPane">
                     <TextBlock Text="服务器"/>
                     <TextBox x:Name="Endpoint" Text="wss://127.0.0.1:28443/crn"/>
+                    <TextBlock Text="线路场景"/>
+                    <ComboBox x:Name="RoutePicker" AutomationProperties.Name="线路场景" Height="36" Margin="0,5,0,12" Padding="8,3" VerticalContentAlignment="Center"/>
                     <TextBlock Text="CRNCollector 目录"/>
                     <DockPanel>
                         <Button x:Name="Browse" DockPanel.Dock="Right" Width="40" Margin="8,5,0,12" ToolTip="选择 CRNCollector 目录" FontFamily="Segoe MDL2 Assets" Content="&#xE8B7;"/>
@@ -69,7 +71,7 @@
                         <PasswordBox x:Name="Invite" MaxLength="64"/>
                     </StackPanel>
                 </StackPanel>
-                <CheckBox x:Name="Render" Content="显示附近的 BR406（实验）" Margin="0,2,0,14"/>
+                <CheckBox x:Name="Render" Content="显示附近列车（实验）" Margin="0,2,0,14"/>
                 <Button x:Name="Connect" Content="连接" Height="42" FontWeight="Bold" IsDefault="True"/>
                 <Separator Margin="0,17,0,14" Background="#CBDAD8"/>
                 <TextBlock x:Name="Summary" Text="在线 0     列车 0     设备 0" FontWeight="SemiBold" Foreground="#12675F"/>

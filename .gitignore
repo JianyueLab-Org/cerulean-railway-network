@@ -18,3 +18,4 @@ crn-br406-preview-v1.tsv
 crn-live-*.json
 crn-link-*.tsv
 crn-link-*.tsv.*.tmp
+/luas/CRNCollector/Scripts/playtest-v2.tsv

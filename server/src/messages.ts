@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { catalogRevision, formations } from "./config.ts";
 
 const id = z.string().regex(/^[1-9][0-9]{0,18}$/);
 const cursor = z.union([id, z.literal("0")]);
@@ -14,7 +15,7 @@ export const login = z.strictObject({
     v: z.literal(1), type: z.enum(["auth.register", "auth.login"]),
     email: z.email().max(254).toLowerCase(), password: z.string().min(12).max(128),
     invite: z.string().max(64).optional(), routeId: z.string().max(255),
-    routeRevision: z.literal(1), vehicleCatalogRevision: z.literal(1)
+    routeRevision: z.literal(1), vehicleCatalogRevision: z.literal(catalogRevision)
 });
 
 export const incoming = z.discriminatedUnion("type", [
@@ -35,17 +36,18 @@ export type Pose = Extract<Message, { type: "train.frame" }>;
 export type Claim = Extract<Message, { type: "train.claim" }>;
 
 export function checkConsist(message: Claim | Pose, count: number) {
-    if (message.poses.length !== count) return false;
+    if (message.poses.length !== count || ![4, 8, 11].includes(count)) return false;
     if (message.type === "train.claim") {
-        const base = count === 8 ? 40600 : count === 4 ? 42200 : 0;
-        if (!base || message.seatCarIndex > count || (message.seatCarIndex !== 1 && message.seatCarIndex !== count) ||
-            message.formation.length !== count || !message.formation.every((car, index) =>
-                car.vehicleId === base + index + 1 && car.reverse === (index === count - 1))) return false;
+        if (message.seatCarIndex !== 1 && message.seatCarIndex !== count) return false;
+        const known = [...formations.values()].some(cars => cars.length === count && message.formation.length === count &&
+            cars.every((car, index) => car.vehicleId === message.formation[index]!.vehicleId &&
+                car.reverse === message.formation[index]!.reverse));
+        if (!known) return false;
     }
     return message.poses.every((current, index, poses) => {
         const previous = poses[index - 1];
         if (!previous) return true;
         const distance = Math.hypot(current[0] - previous[0], current[1] - previous[1], current[2] - previous[2]);
-        return count === 8 ? distance > 2200 && distance < 2800 : distance > 1300 && distance < 1850;
+        return count === 4 ? distance > 1300 && distance < 1850 : distance > 2200 && distance < 2800;
     });
 }

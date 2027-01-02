@@ -1,6 +1,6 @@
 # CRN 房间协议 v1 草案
 
-首轮联机只开放科隆至亚琛自由漫游；**一个场景对应唯一房间**，同线路跨修订也不并开。`roomId` 是运行时服务端标识，无选房 UI。对应[服务端实现](../server/src/index.ts)、[消息约束](../server/src/messages.ts)、[数据库](../server/README.md)。表中职责是总体目标；本轮仅交付两名司机联测。当前无调度员客户端、游戏设备写入、车门动画或原生进路锁闭；设备快照中未标定值为 `null`，不是通行许可。
+科隆至亚琛、纽伦堡至维尔茨堡开放自由漫游联测。**一个场景对应唯一房间**，同线路跨修订也不并开。客户端在登录前选择线路，`roomId` 由服务端确定，不硬编码。连接固定在线路对应的房间，各自隔离驾驶员、列车、事件、快照、超时和检查点。切换场景先断开再登录。对应[服务端实现](../server/src/index.ts)、[消息约束](../server/src/messages.ts)、[数据库](../server/README.md)。当前无调度员客户端、游戏设备写入、车门动画或原生进路锁闭；未标定目标为 `null`。
 
 ## 参与方
 
@@ -11,7 +11,7 @@
 | 调度员客户端 | 不依赖游戏，读取同一房间快照与增量、查看状态和失败回执、向服务器请求设备目标，不直接改数据库。 |
 | 服务器 | 鉴权、分配代次和列车 ID、检查角色、编组和控制权，保存权威设备、持久化所有权事件、内存转发遥测、按周期落库。 |
 
-首版使用 Mod 目录内的固定 TSV 文件。驾驶端约 10 Hz 原子替换 `crn-link-in.tsv`，首行为 `CRN1 / 32位随机十六进制串 / Unix秒 / 请求序号 / 已知世界会话或0 / 远端列车ID或0`（斜线表示制表符），可跟八行六维姿态，末行 `END`。Lua 仅接受 3 秒以内的新请求，换图或距离超过约 1500 米不生成代理。`crn-link-out.tsv` 首行为 `CRN1 / 世界代次 / 采样序号 / 线路包路径 / X / Y / Z / Yaw / 速度 / 状态 / 本地车序列号 / 在司机位 / 首次座车 / 车数 / 列车速度`，异线为 `CRN1 / 世界代次 / outside`；每车一行，末行 `END / 随机串 / 请求序号 / 启动秒-世界代次`。状态 `none/bound/pending/removed`，仅整列原生模型消失或换图才清理；未加载视图不能单独证明原车被清理。不得传递本机对象地址、任意 Lua、资源路径或 UE 字段名。
+驾驶端约 10 Hz 原子替换 `crn-link-in.tsv`，首行按制表符分隔 `CRN2、32位随机十六进制串、Unix秒、请求序号、已知世界会话或0、远端列车ID或0、所选线路包路径、远端车型或0`，跟 0/4/8/11 行六维姿态，末行 `END`。Lua 仅接受 3 秒以内的新请求。换图、世界会话不一致、线路不匹配或距离超过约 1500 米不生成代理。`crn-link-out.tsv` 首行为 `CRN2、世界代次、采样序号、线路包路径、X、Y、Z、Yaw、速度、状态、本地车序列号、在司机位、首次座车、车数、列车速度、本车车型或0`，异线为 `CRN2、世界代次、outside`；每车一行，末行 `END、随机串、请求序号、启动秒-世界代次`。状态 `none/bound/pending/removed`，仅整列原生模型消失或换图才清理；未加载视图不能单独证明原车被清理。不得传递本机对象地址、任意 Lua、任意资产路径或 UE 字段名。
 
 ## WSS 会话
 
@@ -19,8 +19,8 @@
 
 | 消息 | 方向 | 关键字段与行为 |
 | --- | --- | --- |
-| `auth.register` / `auth.login` | 客户端到服务端 | `email, password, routeId, routeRevision=1, vehicleCatalogRevision=1`，注册另带 `invite`，仅创建司机。允许步行加入。 |
-| `room.joined` | 服务端到客户端 | `roomId, epoch, role, userId`，旧连接立即失效。成员资格由服务端配置，不能自动升级成调度员。 |
+| `auth.register` / `auth.login` | 客户端到服务端 | `email, password, routeId, routeRevision=1, vehicleCatalogRevision=2`，注册另带 `invite`，仅创建司机。允许步行加入。 |
+| `room.joined` | 服务端到客户端 | `roomId, routeId, epoch, role, userId`，同场景同账号的旧连接立即失效。不能自动升级成调度员。 |
 | `room.snapshot` | 服务端到客户端 | `roomId, baseSeq, devices, trains`，带版本信息。全量替换，包含未知设备和全部活动列车；本人的列车只恢复绑定，不重复生成代理。 |
 | `room.event` | 服务端到客户端 | `roomId, roomSeq, eventType, payload`，按提交顺序推送 `device.changed`、`train.claimed`、`train.released`。 |
 | `room.catchup` / `room.resync` | 客户端到服务端 | 前者带 `afterSeq`，返回最多 256 个事件和 `room.watermark.throughSeq`。驾驶端遇缺口直接发后者重取全量。 |
@@ -32,7 +32,7 @@
 | `train.release` | 驾驶端到服务端 | `requestId, trainId, reason`。客户端只允许 `despawn`、`world_change`，服务器内部还有 `timeout`、`room_closed`。 |
 | `player.frame` / `train.frame` | 驾驶端到服务端再到同房间客户端 | 可合并的实时位置帧，分别有 `frameSeq` 和 `poseSeq`。服务器加来源、代次和时间，禁止透传用户提供的身份。 |
 
-首轮编组只允许四节 `42201..42204` 或八节 `40601..40608`，均仅尾节反装，按 `FrontToBack`，不接收自定义涂装字段。下表之后的通用车型和调度规则为目标设计，以实际消息校验器为准。`Ctrl+Shift+U` 是玩家对自己生成车辆的本地确认；首版不能从 TSW 独立证明生成来源，切勿用于 AI。司机端只对一列附近 BR406 启用可选三维显示，BR422 仅同步数据。暂不插值。
+WSS 封装仍为 v1，车型目录与本地桥已升级。以[共用目录](playtest-v2.tsv)为准，`route` 为线路路径、显示名、道岔数、信号数，`car` 为车型、短 ID、反装标志和 RVD 包路径，`view` 为本地视图与主体网格引用。标准 BR422 四节、BR406 八节和 BR401 十一节均仅尾车反装，BR440 四节第 3、4 节反装。BR401 的第 2、4、5 节引用同一个 `40102`，不能用数组序号代替车辆定义。完整编组按 `FrontToBack` 逐项校验，不接收自定义涂装字段。`Ctrl+Shift+U` 是玩家对自己生成车辆的本地确认。附近只显示一列 BR406、BR440 或 BR401，BR422 仅同步数据。暂不插值。以下通用车型及调度规则为目标设计，以实际消息校验器为准。
 
 调度请求和已提交事件示例，`expectedSeq=12` 是该道岔的上次变更，不要求整个房间停留在 12：
 

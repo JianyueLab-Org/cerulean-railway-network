@@ -107,8 +107,9 @@ local function soft(path)
     end }
 end
 
-local function mock()
-    local state = { requests = 0, loads = 0, actors = {}, log = {}, available = false, tableData = data }
+local function mock(formation)
+    formation = formation or cars
+    local state = { requests = 0, loads = 0, actors = {}, log = {}, available = false, tableData = data, failAt = 0 }
     local controller, world = object("controller"), object("world", "/Test/Map.Map")
     state.world = world
     controller.GetWorld = function() return state.world end
@@ -125,7 +126,7 @@ local function mock()
         ["/Script/Engine.SkeletalMeshActor"] = actorClass
     }
     local entries, assets = {}, {}
-    for index, car in ipairs(cars) do
+    for index, car in ipairs(formation) do
         entries[index] = { NumberOfVehicles = 1, bAbstract = false, SoftObject = soft(car.definition) }
         local definition = object("/Script/TS2Prototype.RailVehicleDefinition", car.definition)
         definition.ViewActorAsset = soft(car.view)
@@ -150,7 +151,7 @@ local function mock()
         return true
     end
     function world.SpawnActor(_, class)
-        assert(class == actorClass and state.loads == 16)
+        assert(class == actorClass and state.loads == 2 * #formation * state.requests)
         local actor, target = object("actor"), object("target")
         actor.removed = false
         actor.SkeletalMeshComponent = target
@@ -255,18 +256,52 @@ print("BR406: source-free DLC, 20 visual actors, missing content, mismatch, roll
 
 local remote = mock()
 remote.available = true
-remote.session.remote("42", poses)
-remote.session.remote("42", poses)
+remote.session.remote("42", poses, "406", cars, 1)
+remote.session.remote("42", poses, "406", cars, 1)
 remote.expect("NETWORK_CREATED train=42")
 local before = remote.actors[1].pose.Translation.X
 poses[1].position.X = poses[1].position.X + 120
-remote.session.remote("42", poses)
+remote.session.remote("42", poses, "406", cars, 1)
 assert(#remote.actors == 20 and remote.actors[1].pose.Translation.X == before + 120)
 remote.session.remote(nil)
 remote.session.remote(nil)
 remote.expect("CLEARED")
 for _, actor in ipairs(remote.actors) do assert(actor.removed) end
 print("BR406: remote spawn, movement and removal OK")
+
+for _, series in ipairs({ "440", "401" }) do
+    local count = series == "440" and 4 or 11
+    local mount = series == "440" and "/NWB_DB_BR440/" or "/NWB_DB_ICE1/"
+    local formation, frames = {}, {}
+    for index = 1, count do
+        local unit = series == "401" and (index == 4 or index == 5) and 2 or index
+        local reverse = index == count or (series == "440" and index == 3)
+        local meshes = { SK_RailVehicle = mount .. "Exterior" .. unit, SK_Interior = mount .. "Interior" .. unit }
+        if index == 1 or index == count then meshes.SK_Cab = mount .. "Cab" end
+        formation[index] = { unit = tostring(unit), definition = mount .. "RVD_" .. unit,
+            view = mount .. "RVV_" .. unit, reverse = reverse, meshes = meshes }
+        frames[index] = { position = { X = -index * 1600, Y = 0, Z = 0 }, rotation = { Yaw = reverse and 180 or 0 } }
+    end
+    local state = mock(formation)
+    state.available = true
+    state.session.remote("51", frames, series, formation, 1)
+    state.session.remote("51", frames, series, formation, 1)
+    state.expect("BR" .. series .. " NETWORK_CREATED train=51 cars=" .. count)
+    assert(#state.actors == 2 * count + 2)
+    assert(state.actors[6].pose.Rotation.Yaw == (series == "440" and 180 or 0))
+    state.session.remote("51", frames, series, formation, 2)
+    state.session.remote(nil)
+    state.expect("CLEARED")
+    for _, actor in ipairs(state.actors) do assert(actor.removed) end
+    local nextWorld = object("world", "/Other/Test.Test")
+    nextWorld.SpawnActor = state.world.SpawnActor
+    state.world = nextWorld
+    state.session.remote("51", frames, series, formation, 2)
+    state.session.remote("51", frames, series, formation, 2)
+    state.expect("NETWORK_CREATED train=51")
+    assert(state.requests == 2)
+end
+print("BR440 and BR401: distinct per-car poses, repeated RVD, cleanup and new world OK")
 
 local integrated = mock()
 local host = assert(loadfile("luas/tests/collector_host.lua"))(integrated.ue, integrated.controller)

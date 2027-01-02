@@ -19,7 +19,7 @@ namespace Crn.Driver
     {
         private sealed class Train
         {
-            internal string Id, Owner;
+            internal string Id, Owner, Series;
             internal ulong Epoch, Sequence;
             internal double[][] Poses;
             internal double Speed;
@@ -33,11 +33,14 @@ namespace Crn.Driver
                 Epoch = epoch;
                 Sequence = sequence;
                 Poses = ((object[])message["poses"]).Cast<object[]>().Select(row => row.Select(value => Convert.ToDouble(value)).ToArray()).ToArray();
+                if (Poses.Length != Catalog.Formations[Series].Count || Poses.Any(pose => pose.Length != 6))
+                    throw new InvalidDataException("Train pose count mismatch");
                 Speed = Convert.ToDouble(message["speedMps"]);
                 Received = DateTime.UtcNow;
             }
         }
 
+        private readonly Scene scene;
         private readonly Binding binding;
         private readonly Dictionary<string,Train> trains = new Dictionary<string,Train>();
         private readonly Dictionary<string,string> players = new Dictionary<string,string>();
@@ -49,7 +52,7 @@ namespace Crn.Driver
         private DateTime lastResponse, commandSent;
         private GameFrame current;
 
-        internal Session(Binding local) { binding = local; }
+        internal Session(Scene selected) { scene = selected; binding = scene.Binding; }
         internal string User { get { return user; } }
         internal string Owned { get { return owned; } }
         internal int Devices { get { return devices.Count; } }
@@ -64,7 +67,8 @@ namespace Crn.Driver
 
         private void AddTrain(Message item)
         {
-            var train = new Train { Id = (string)item["trainId"], Owner = (string)item["ownerUserId"] };
+            var train = new Train { Id = (string)item["trainId"], Owner = (string)item["ownerUserId"],
+                Series = Catalog.Identify((object[])item["formation"]) };
             train.Update(item);
             trains[train.Id] = train;
             if (train.Owner == user) {
@@ -79,18 +83,20 @@ namespace Crn.Driver
             switch (type) {
                 case "room.joined":
                     if ((string)message["role"] != "driver") throw new InvalidOperationException("DRIVER_ONLY");
+                    if ((string)message["routeId"] != scene.RouteId) throw new InvalidOperationException("CLIENT_OR_SCENE_MISMATCH");
                     user = (string)message["userId"];
                     break;
                 case "room.snapshot":
-                    if (user == null || (string)message["routeId"] != GameFrame.Route ||
-                        Convert.ToInt32(message["routeRevision"]) != 1 || Convert.ToInt32(message["vehicleCatalogRevision"]) != 1)
-                        throw new InvalidDataException("CLIENT_OR_SCENE_MISMATCH");
+                    if (user == null || (string)message["routeId"] != scene.RouteId ||
+                        Convert.ToInt32(message["routeRevision"]) != 1 || Convert.ToInt32(message["vehicleCatalogRevision"]) != Catalog.Revision)
+                        throw new InvalidOperationException("CLIENT_OR_SCENE_MISMATCH");
                     owned = pending = null;
                     matched = false;
                     applied = Convert.ToUInt64(message["baseSeq"]);
                     players.Clear(); trains.Clear(); devices.Clear();
                     foreach (string id in (object[])message["users"]) players[id] = "";
                     foreach (Message device in (object[])message["devices"]) Device(device);
+                    if (devices.Count != scene.Devices) throw new InvalidOperationException("CLIENT_OR_SCENE_MISMATCH");
                     foreach (Message train in (object[])message["trains"]) AddTrain(train);
                     ready = true;
                     break;
@@ -144,7 +150,7 @@ namespace Crn.Driver
             current = frame;
             lastResponse = DateTime.UtcNow;
             if (!ready) yield break;
-            bool outside = frame.State == "outside";
+            bool outside = frame.State == "outside" || frame.RouteId != scene.RouteId;
             bool bound = frame.State == "bound";
             bool same = matched && binding.Session == frame.Session && binding.Serial == frame.Serial;
             if (pending == null && owned != null && matched &&
@@ -171,10 +177,7 @@ namespace Crn.Driver
                 train = Command("train.claim");
                 train["spawnId"] = binding.Spawn;
                 train["seatCarIndex"] = frame.Seat;
-                int count = frame.Poses.Length;
-                train["formation"] = Enumerable.Range(1,count).Select(index => new {
-                    vehicleId = (count == 8 ? 40600 : 42200) + index, reverse = index == count
-                }).ToArray();
+                train["formation"] = Catalog.Formations[frame.Series];
             } else if (same) {
                 train = new Message { {"type","train.frame"}, {"trainId",owned} };
             } else yield break;
@@ -191,11 +194,11 @@ namespace Crn.Driver
 
         internal GameFrame Exchange(Bridge bridge, bool render)
         {
-            var nearest = ready && render && current != null && current.State != "outside"
-                ? trains.Values.Where(train => train.Owner != user && train.Poses.Length == 8 &&
+            var nearest = ready && render && current != null && current.RouteId == scene.RouteId && current.State != "outside"
+                ? trains.Values.Where(train => train.Owner != user && Catalog.Renderable(train.Series) &&
                     (DateTime.UtcNow - train.Received).TotalSeconds < 4).OrderBy(train => Distance(current,train)).FirstOrDefault()
                 : null;
-            return bridge.Exchange(nearest == null ? "0" : nearest.Id, nearest == null ? null : nearest.Poses);
+            return nearest == null ? bridge.Exchange("0", "0", null) : bridge.Exchange(nearest.Id, nearest.Series, nearest.Poses);
         }
 
         internal string Status()
@@ -206,7 +209,7 @@ namespace Crn.Driver
             if (current.State == "outside") return "当前游戏场景不匹配";
             if (pending != null) return "等待服务器确认";
             if (current.State == "pending") return "车体视图暂缺，保留认领";
-            return (current.AtCab ? "驾驶席" : "步行") + (owned == null ? "" : "   ·   已认领 #" + owned);
+            return (current.AtCab ? "驾驶席" : "步行") + (owned == null ? "" : "   ·   BR" + trains[owned].Series + " 已认领 #" + owned);
         }
 
         internal string Roster()
@@ -214,7 +217,7 @@ namespace Crn.Driver
             var lines = players.Where(peer => peer.Key != user).Select(peer => "#" + peer.Key + "    " + peer.Value).ToList();
             foreach (var train in trains.Values.Where(item => item.Owner != user)) {
                 lines.Add(String.Format("#{0}    {1}    {2} 节    {3:F1} km/h", train.Owner,
-                    train.Poses.Length == 8 ? "BR406" : "BR422", train.Poses.Length, Math.Abs(train.Speed)*3.6));
+                    "BR" + train.Series, train.Poses.Length, Math.Abs(train.Speed)*3.6));
             }
             return lines.Count == 0 ? "暂无其他驾驶员" : String.Join(Environment.NewLine,lines);
         }

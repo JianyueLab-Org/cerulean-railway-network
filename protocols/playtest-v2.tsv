@@ -1,0 +1,42 @@
+route	/KolnAachen/Map/KolnAachenMap	Köln – Aachen	666	687
+route	/NurnbergWurzburg/Map/NuernbergWuerzburgMap	Nürnberg – Würzburg	1317	1517
+car	422	42201	0	/NRM_DB_BR422/Data/RailVehicleDefinition/RVD_NRM_DB_BR422_FrontCabUnit
+car	422	42202	0	/NRM_DB_BR422/Data/RailVehicleDefinition/RVD_NRM_DB_BR432_Pantograph
+car	422	42203	0	/NRM_DB_BR422/Data/RailVehicleDefinition/RVD_NRM_DB_BR432_NoPantograph
+car	422	42204	1	/NRM_DB_BR422/Data/RailVehicleDefinition/RVD_NRM_DB_BR422_RearCabUnit
+car	406	40601	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_EndCar-0
+car	406	40602	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_TransformerCar-1
+car	406	40603	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_ConverterCar-2
+car	406	40604	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_MiddleCar-3
+car	406	40605	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_MiddleCar-8
+car	406	40606	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_ConverterCar-7
+car	406	40607	0	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_TransformerCar-6
+car	406	40608	1	/KAH_DB_ICE3M/Data/RailVehicleDefinition/RVD_KAH_DB_ICE3M_EndCar-5
+car	440	44001	0	/NWB_DB_BR440/Data/RailVehicleDefinition/RVD_NWB_DB_BR440_0
+car	440	44002	0	/NWB_DB_BR440/Data/RailVehicleDefinition/RVD_NWB_DB_BR441_0
+car	440	44003	1	/NWB_DB_BR440/Data/RailVehicleDefinition/RVD_NWB_DB_BR441_5
+car	440	44004	1	/NWB_DB_BR440/Data/RailVehicleDefinition/RVD_NWB_DB_BR440_5
+car	401	40101	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_401_Head1
+car	401	40102	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_802
+car	401	40103	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_802_WON2
+car	401	40102	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_802
+car	401	40102	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_802
+car	401	40106	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_802_9
+car	401	40107	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_804
+car	401	40108	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_803
+car	401	40109	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_801_WON12
+car	401	40110	0	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_Coach_801
+car	401	40111	1	/NWB_DB_ICE1/Data/RVD/RVD_NWB_DB_ICE1_401_Head2
+view	44001	RVV_NWB_DB_BR440_0	Exterior/SK_BR440_440-5+0_Ext	Interior/SK_BR440_440-0_Int	Cab/SK_BR440_Cab
+view	44002	RVV_NWB_DB_BR441_0	Exterior/SK_BR440_441-0_Ext	Interior/SK_BR440_441-0_Int
+view	44003	RVV_NWB_DB_BR441_5	Exterior/SK_BR440_441-5_Ext	Interior/SK_BR440_441-5_Int
+view	44004	RVV_NWB_DB_BR440_5	Exterior/SK_BR440_440-5+0_Ext	Interior/SK_BR440_440-5_Int	Cab/SK_BR440_Cab
+view	40101	RVV_NWB_DB_ICE1_401_0	Exterior/SK_DB_ICE1_PowerCar_Ext	EngineRoom/DB_ICE1_EngineRoom	Cab/SK_DB_ICE1_Cab
+view	40102	RVV_NWB_DB_ICE1_Coach_802	Coaches/SK_DB_ICE1_Coach_801_2_3_Ext	Interior/SK_DB_ICE1_802_0_3_6_8_Int
+view	40103	RVV_NWB_DB_ICE1_Coach_802_WON2	Coaches/SK_DB_ICE1_Coach_801_2_3_Ext	Interior/SK_DB_ICE1_802_0_3_6_8_Int
+view	40106	RVV_NWB_DB_ICE1_Coach_802_9	Coaches/SK_DB_ICE1_Coach_802_9_Ext	Interior/SK_DB_ICE1_802_9_Int
+view	40107	RVV_NWB_DB_ICE1_Coach_804	Coaches/SK_DB_ICE1_Coach_804_Ext	Interior/SK_DB_ICE1_804_0_Int
+view	40108	RVV_NWB_DB_ICE1_Coach_803	Coaches/SK_DB_ICE1_Coach_801_2_3_Ext	Interior/SK_DB_ICE1_803_1_Int
+view	40109	RVV_NWB_DB_ICE1_Coach_801_WON12	Coaches/SK_DB_ICE1_Coach_801_2_3_Ext	Interior/SK_DB_ICE1_801_0_4_8_Int
+view	40110	RVV_NWB_DB_ICE1_Coach_801	Coaches/SK_DB_ICE1_Coach_801_2_3_Ext	Interior/SK_DB_ICE1_801_0_4_8_Int
+view	40111	RVV_NWB_DB_ICE1_401_5	Exterior/SK_DB_ICE1_PowerCar_Ext	EngineRoom/DB_ICE1_EngineRoom	Cab/SK_DB_ICE1_Cab

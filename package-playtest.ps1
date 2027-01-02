@@ -7,7 +7,7 @@ try {
     node server/src/seed.ts --export
     if ($LASTEXITCODE) { throw 'Cannot create the device catalogue' }
     $server = @{}
-    foreach ($file in 'Dockerfile','.dockerignore','package.json','package-lock.json','tsconfig.json','compose.host.yaml','deploy.sh','dev-grants.sql','PLAYTEST.md','release/scene.json') {
+    foreach ($file in 'Dockerfile','.dockerignore','package.json','package-lock.json','tsconfig.json','compose.host.yaml','deploy.sh','dev-grants.sql','PLAYTEST.md','release/scene.json','release/playtest-v2.tsv') {
         $server[$file] = "server/$file"
     }
     foreach ($file in Get-ChildItem -File -Path 'server/src/*.ts','server/sql/*.sql') {
@@ -16,6 +16,7 @@ try {
     $driver = @{
         'CRNDriver.exe' = 'client/driver/bin/package/CRNDriver.exe'
         'README.md' = 'client/driver/README.md'
+        'CRNCollector/Scripts/playtest-v2.tsv' = 'protocols/playtest-v2.tsv'
         'CRNCollector/crn-br406-preview-v1.tsv' = 'datas/crn-br406-preview-v1.tsv'
     }
     foreach ($file in Get-ChildItem -File -Path 'luas/CRNCollector/Scripts/*.lua') {

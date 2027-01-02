@@ -10,6 +10,7 @@ if [ "$CRN_PUBLISH" -lt 1024 ] || [ "$CRN_PUBLISH" -gt 65535 ]; then
     exit 1
 fi
 test -s release/scene.json || { echo 'Missing release/scene.json' >&2; exit 1; }
+test -s release/playtest-v2.tsv || { echo 'Missing release/playtest-v2.tsv' >&2; exit 1; }
 compose() { docker compose -f compose.host.yaml "$@"; }
 mkdir -p .host
 chmod 700 .host

@@ -12,7 +12,6 @@ namespace Crn.Driver
     internal sealed class App
     {
         private readonly Window window;
-        private readonly Binding binding = new Binding();
         private CancellationTokenSource cancel;
         private volatile bool render;
 
@@ -23,6 +22,13 @@ namespace Crn.Driver
         {
             using (var stream = typeof(App).Assembly.GetManifestResourceStream("Window.xaml"))
                 window = (Window)XamlReader.Load(stream);
+            var routes = Part<ComboBox>("RoutePicker");
+            routes.ItemsSource = Catalog.Scenes;
+            routes.SelectionChanged += delegate {
+                var scene = routes.SelectedItem as Scene;
+                Part<TextBlock>("SceneTitle").Text = scene == null ? "" : scene.Name;
+            };
+            routes.SelectedIndex = 0;
             var folder = Part<TextBox>("Folder");
             foreach (var drive in DriveInfo.GetDrives()) {
                 if (drive.DriveType != DriveType.Fixed) continue;
@@ -82,6 +88,12 @@ namespace Crn.Driver
             Uri endpoint;
             var folder = Part<TextBox>("Folder").Text.Trim().Trim('"');
             if (!File.Exists(Path.Combine(folder,"Scripts","live.lua"))) { Status.Text = "未找到 CRNCollector 联机插件"; return; }
+                        var selected = Part<ComboBox>("RoutePicker").SelectedItem as Scene;
+                        if (selected == null) { Status.Text = "请选择线路场景"; return; }
+                        try {
+                                if (!Catalog.MatchesPlugin(folder)) { Status.Text = "车型目录不匹配，请更新 CRNCollector"; return; }
+                        } catch (IOException) { Status.Text = "无法读取车型目录"; return; }
+                            catch (UnauthorizedAccessException) { Status.Text = "无法读取车型目录"; return; }
             if (!Uri.TryCreate(Part<TextBox>("Endpoint").Text.Trim(), UriKind.Absolute, out endpoint) || endpoint.Scheme != "wss") {
                 Status.Text = "服务器地址必须是 wss://主机:端口/crn"; return;
             }
@@ -100,12 +112,12 @@ namespace Crn.Driver
             button.Content = "断开连接";
             Status.Text = "正在连接";
             try {
-                var bridge = new Bridge(folder);
+                var bridge = new Bridge(folder, selected);
                 for (int retry = 0; ; retry++) {
-                    var session = new Session(binding);
+                    var session = new Session(selected);
                     try {
                         using (var socket = new Transport(token)) {
-                            await socket.Connect(endpoint,email,password,invite);
+                            await socket.Connect(endpoint,email,password,invite,selected);
                             invite = "";
                             await Task.Run(() => session.Run(socket,bridge,() => render,Report,token), token);
                             break;
