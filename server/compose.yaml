@@ -1,0 +1,31 @@
+name: crn-dev
+services:
+  db:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:33306:3306"
+    environment:
+      MYSQL_DATABASE: crn_dev
+      MYSQL_USER: crn
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root
+      MYSQL_PASSWORD_FILE: /run/secrets/db_user
+      TZ: UTC
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
+      - ./sql/002_room_commands.sql:/docker-entrypoint-initdb.d/002_room_commands.sql:ro
+      - ./sql/003_room_sync.sql:/docker-entrypoint-initdb.d/003_room_sync.sql:ro
+      - ./dev-grants.sql:/docker-entrypoint-initdb.d/099_dev_grants.sql:ro
+    secrets: [db_root, db_user]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  mysql-data:
+secrets:
+  db_root:
+    file: ./.local/db-root
+  db_user:
+    file: ./.local/db-user

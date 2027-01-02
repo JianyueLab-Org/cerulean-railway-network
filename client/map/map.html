@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>CRN · 线路地图</title>
+    <style>{{style}}</style>
+</head>
+<body>
+    <header>
+        <button class="icon" id="panel-toggle" aria-label="线路面板" title="线路面板" aria-controls="panel"><i data-lucide="panel-left"></i></button>
+        <div class="brand"><i data-lucide="rail-symbol"></i>CRN</div>
+        <h1 id="title">线路地图</h1>
+        <div class="offline"><span></span>离线快照</div>
+        <button id="open" class="action" title="打开采集文件" aria-label="打开采集文件"><i data-lucide="folder-open"></i><span>打开文件</span></button>
+        <input type="file" id="file" accept=".jsonl" hidden>
+    </header>
+    <main>
+        <aside id="panel">
+            <nav aria-label="线路面板">
+                <button data-view="layers" aria-pressed="true"><i data-lucide="layers"></i>图层</button>
+                <button data-view="audit" aria-pressed="false"><i data-lucide="list-checks"></i>校验</button>
+            </nav>
+            <div class="sections">
+                <div id="layers">
+                    <section>
+                        <h2>线路概览</h2>
+                        <dl class="metrics">
+                            <div><dt>轨道总长</dt><dd><b id="length">-</b> km</dd></div>
+                            <div><dt>地图瓦片</dt><dd><b id="tile-count">-</b> 块</dd></div>
+                        </dl>
+                        <canvas id="overview" aria-label="轨道分布与当前视口"></canvas>
+                        <div id="places"></div>
+                    </section>
+                    <section>
+                        <h2>地图图层</h2>
+                        <div id="switches"></div>
+                    </section>
+                    <section class="metadata">
+                        <h2>采集信息</h2>
+                        <dl id="capture"></dl>
+                    </section>
+                </div>
+                <div id="audit" hidden></div>
+            </div>
+        </aside>
+        <div id="surface">
+            <canvas id="plot" aria-label="轨道矢量地图"></canvas>
+            <div class="lookup">
+                <div class="search"><i data-lucide="search"></i><input id="query" type="search" placeholder="搜索信号编号、道岔或 GUID" aria-label="搜索设备" autocomplete="off"></div>
+                <div id="results" hidden></div>
+            </div>
+            <div id="tools">
+                <button class="icon" id="home" aria-label="初始视图" title="初始视图"><i data-lucide="locate-fixed"></i></button>
+                <button class="icon" id="corridor" aria-label="主线路概览" title="主线路概览"><i data-lucide="route"></i></button>
+                <button class="icon" id="fit" aria-label="全部轨道" title="全部轨道"><i data-lucide="scan"></i></button>
+                <button class="icon" id="plus" aria-label="放大" title="放大"><i data-lucide="plus"></i></button>
+                <button class="icon" id="minus" aria-label="缩小" title="缩小"><i data-lucide="minus"></i></button>
+            </div>
+            <div id="inspector" hidden>
+                <button class="icon" id="dismiss" aria-label="关闭详情" title="关闭详情"><i data-lucide="x"></i></button>
+                <div id="detail"></div>
+            </div>
+            <div id="scale"><span></span><div></div></div>
+            <div id="hover" hidden></div>
+            <div id="empty"><button class="action" id="load"><i data-lucide="folder-open"></i>打开线路采集文件</button></div>
+            <div id="error" hidden role="alert"></div>
+        </div>
+    </main>
+    <footer>
+        <span class="foot-item"><i data-lucide="map-pin"></i><span id="region">TSW</span></span>
+        <span id="visible"></span>
+        <span id="coords"></span>
+    </footer>
+    <template id="font-license">{{license}}</template>
+    <script type="application/json" id="sample">{{sample}}</script>
+    <script>{{app}}</script>
+</body>
+</html>

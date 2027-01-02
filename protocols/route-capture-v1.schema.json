@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CRN route capture v1: one JSONL record",
+  "type": "object",
+  "required": ["kind"],
+  "oneOf": [
+    {
+      "properties": {
+        "kind": { "const": "manifest" },
+        "format": { "const": "crn.route.capture" },
+        "schemaVersion": { "const": 1 },
+        "scope": { "const": "loaded" },
+        "coordinates": { "const": "tsw-far-cm" },
+        "world": { "type": "string", "pattern": "^/.+\\..+" },
+        "routeId": { "type": "string", "pattern": "^/[^.]+$" },
+        "capturedAtUtc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" }
+      },
+      "required": ["format", "schemaVersion", "scope", "coordinates", "world", "routeId", "capturedAtUtc"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "tile" },
+        "id": { "$ref": "#/definitions/tileId" },
+        "gridX": { "type": "integer" },
+        "gridY": { "type": "integer" },
+        "worldLocation": { "$ref": "#/definitions/point" }
+      },
+      "required": ["id", "worldLocation"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "node" },
+        "id": { "$ref": "#/definitions/guid" },
+        "tileId": { "$ref": "#/definitions/tileId" },
+        "position": { "$ref": "#/definitions/point" },
+        "junctionId": { "$ref": "#/definitions/guid" }
+      },
+      "required": ["id", "tileId"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "ribbon" },
+        "id": { "$ref": "#/definitions/guid" },
+        "tileId": { "$ref": "#/definitions/tileId" },
+        "startNodeId": { "$ref": "#/definitions/guid" },
+        "endNodeId": { "$ref": "#/definitions/guid" },
+        "shownOnMap": { "type": "boolean" },
+        "start": { "$ref": "#/definitions/point" },
+        "tangent": { "$ref": "#/definitions/point" },
+        "lengthCm": { "type": "number" }
+      },
+      "required": ["id", "tileId", "startNodeId", "endNodeId", "start"],
+      "dependencies": { "tangent": ["lengthCm"], "lengthCm": ["tangent"] },
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "junction" },
+        "id": { "$ref": "#/definitions/guid" },
+        "tileId": { "$ref": "#/definitions/tileId" },
+        "class": { "type": "string" },
+        "manual": { "type": "boolean" },
+        "ports": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "ribbonId": { "$ref": "#/definitions/guid" },
+              "start": { "type": "boolean" }
+            },
+            "required": ["ribbonId"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["id", "tileId", "class", "ports"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "signal" },
+        "id": { "$ref": "#/definitions/signalId" },
+        "ribbonId": { "$ref": "#/definitions/guid" },
+        "number": { "type": "string" },
+        "displayId": { "type": "string" },
+        "class": { "type": "string" },
+        "location": { "type": "number" },
+        "bidirectional": { "type": "boolean" },
+        "direction": { "type": "integer" },
+        "hidden": { "type": "boolean" },
+        "routeCount": { "type": "integer" }
+      },
+      "required": ["id", "ribbonId", "number", "class", "location"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "signalModel" },
+        "signalId": { "$ref": "#/definitions/signalId" },
+        "class": { "type": "string" },
+        "position": { "$ref": "#/definitions/point" }
+      },
+      "required": ["signalId", "class", "position"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "lever" },
+        "junctionId": { "$ref": "#/definitions/guid" },
+        "actorName": { "type": "string" },
+        "manual": { "type": "boolean" },
+        "stateCount": { "type": "integer" },
+        "position": { "$ref": "#/definitions/point" }
+      },
+      "required": ["junctionId", "position"],
+      "additionalProperties": false
+    },
+    {
+      "properties": {
+        "kind": { "const": "summary" },
+        "counts": {
+          "type": "object",
+          "required": ["tile", "node", "ribbon", "junction", "signal", "signalModel", "lever"],
+          "maxProperties": 7,
+          "additionalProperties": { "$ref": "#/definitions/count" }
+        },
+        "unresolved": {
+          "type": "object",
+          "required": ["node", "ribbon", "junction", "signal"],
+          "maxProperties": 4,
+          "additionalProperties": { "$ref": "#/definitions/count" }
+        },
+        "duplicateIds": { "$ref": "#/definitions/counters" },
+        "issues": { "$ref": "#/definitions/counters" }
+      },
+      "required": ["counts", "unresolved", "duplicateIds", "issues"],
+      "additionalProperties": false
+    }
+  ],
+  "definitions": {
+    "tileId": { "type": "string", "minLength": 1 },
+    "guid": { "type": "string", "pattern": "^[0-9A-F]{32}$", "not": { "const": "00000000000000000000000000000000" } },
+    "signalId": {
+      "oneOf": [
+        { "$ref": "#/definitions/guid" },
+        { "type": "string", "pattern": "^anchor:[0-9A-F]{32}:[^:]+:[^:]+:" }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } },
+      "required": ["x", "y"],
+      "additionalProperties": false
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "counters": { "type": "object", "additionalProperties": { "$ref": "#/definitions/count" } }
+  }
+}

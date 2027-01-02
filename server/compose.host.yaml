@@ -1,0 +1,65 @@
+name: crn-host
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: crn_dev
+      MYSQL_USER: crn
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db-root
+      MYSQL_PASSWORD_FILE: /run/secrets/db-user
+      TZ: UTC
+    networks: [database]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
+      - ./sql/002_room_commands.sql:/docker-entrypoint-initdb.d/002_room_commands.sql:ro
+      - ./sql/003_room_sync.sql:/docker-entrypoint-initdb.d/003_room_sync.sql:ro
+      - ./dev-grants.sql:/docker-entrypoint-initdb.d/099_dev_grants.sql:ro
+    secrets: [db-root, db-user]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  api:
+    build: .
+    image: crn-wss:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [database, public]
+    ports:
+      - "${CRN_BIND:-127.0.0.1}:${CRN_PUBLISH:-28443}:28443"
+    secrets: [db-user, invite, dev.pfx, server.cer, mysql-ca.pem]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./release/scene.json:/app/scene.json:ro
+    command: ["sh", "-ec", "node dist/seed.js && exec node dist/index.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "const ca=new (require('node:crypto').X509Certificate)(require('node:fs').readFileSync('/run/secrets/server.cer')).toString();require('node:https').get('https://127.0.0.1:28443/health',{ca},res=>process.exit(res.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+networks:
+  database:
+    internal: true
+  public:
+volumes:
+  mysql-data:
+secrets:
+  db-root:
+    file: ./.host/db-root
+  db-user:
+    file: ./.host/db-user
+  invite:
+    file: ./.host/invite
+  dev.pfx:
+    file: ./.host/dev.pfx
+  server.cer:
+    file: ./.host/server.cer
+  mysql-ca.pem:
+    file: ./.host/mysql-ca.pem
